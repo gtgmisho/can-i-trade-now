@@ -1,8 +1,9 @@
 import { DateTime } from 'luxon';
-import { isMarketOpen, nextMarketOpen, windowsBetween, type WindowInstance } from './windows';
+import { NY, holidayClosure, isMarketOpen, nextMarketOpen, windowsBetween, type WindowInstance } from './windows';
 import type { NewsEvent } from './news';
 
-export type StatusCode = 'TRADE' | 'WAIT' | 'LOCK' | 'CLOSED';
+/** CHECK: a killzone is live but the news calendar is missing or out of date, so TRADE would be a guess. */
+export type StatusCode = 'TRADE' | 'CHECK' | 'WAIT' | 'LOCK' | 'CLOSED';
 
 export interface Status {
   code: StatusCode;
@@ -21,9 +22,11 @@ export interface StatusOptions {
   currencies: string[];
   lockMinutes: number;
   includeMedium: boolean;
+  /** false while the news calendar is loading, unavailable or out of date */
+  newsReady: boolean;
 }
 
-export function relevantNews(events: NewsEvent[], opts: StatusOptions): NewsEvent[] {
+export function relevantNews(events: NewsEvent[], opts: Pick<StatusOptions, 'currencies' | 'includeMedium'>): NewsEvent[] {
   return events.filter(
     (e) =>
       opts.currencies.includes(e.currency) &&
@@ -47,12 +50,14 @@ export function computeStatus(now: DateTime, events: NewsEvent[], opts: StatusOp
   const base = { activeKillzone, activeExtras, lockEvent, nextNews, nextKillzone };
 
   if (!isMarketOpen(now)) {
+    const holiday = holidayClosure(now);
+    const reopens = nextMarketOpen(now);
     return {
       ...base,
       code: 'CLOSED',
-      headline: 'Market closed',
-      detail: 'Forex reopens Sunday 17:00 New York time.',
-      until: nextMarketOpen(now),
+      headline: holiday ? `Market closed: ${holiday}` : 'Market closed',
+      detail: `Forex reopens ${reopens.setZone(NY).toFormat('cccc HH:mm')} New York time.`,
+      until: reopens,
     };
   }
 
@@ -70,6 +75,16 @@ export function computeStatus(now: DateTime, events: NewsEvent[], opts: StatusOp
       headline: 'News lock: hands off',
       detail: `${lockEvent.currency} ${lockEvent.title}`,
       until: end,
+    };
+  }
+
+  if (activeKillzone && !opts.newsReady) {
+    return {
+      ...base,
+      code: 'CHECK',
+      headline: 'Check the news first',
+      detail: `${activeKillzone.def.name} is live, but the news calendar is not available.`,
+      until: activeKillzone.end,
     };
   }
 

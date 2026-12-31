@@ -4,6 +4,7 @@ import type { SessionInfo } from './data/sessions';
 export const KZ_INDEX = '/killzone';
 export const MH_INDEX = '/market-hours';
 export const OPEN_NOW = '/is-forex-market-open-now';
+export const PRIVACY = '/privacy';
 export const sessionUrl = (s: SessionInfo) => `${KZ_INDEX}/${s.slug}`;
 export const kzUrl = (s: SessionInfo, c: City) => `${KZ_INDEX}/${s.slug}/${c.slug}`;
 export const mhUrl = (c: City) => `${MH_INDEX}/${c.slug}`;

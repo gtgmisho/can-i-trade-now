@@ -63,8 +63,26 @@ function nyWall(nyDate: DateTime, minutes: number): DateTime {
   ).toUTC();
 }
 
-/** Forex is closed from Friday 17:00 NY until Sunday 17:00 NY. */
+/** Forex trading days with a full market closure, keyed by month-day. Bank holidays with normal trading are not listed. */
+export const HOLIDAY_CLOSURES: Record<string, string> = {
+  '12-25': 'Christmas Day',
+  '01-01': "New Year's Day",
+};
+
+/**
+ * Name of the full-closure holiday in effect at `t`, or null.
+ * A forex trading day runs 17:00 to 17:00 New York time, so the 25 December closure
+ * starts at 17:00 on the 24th and ends at 17:00 on the 25th.
+ */
+export function holidayClosure(t: DateTime): string | null {
+  const ny = t.setZone(NY);
+  const tradingDay = ny.hour >= 17 ? ny.plus({ days: 1 }) : ny;
+  return HOLIDAY_CLOSURES[tradingDay.toFormat('MM-dd')] ?? null;
+}
+
+/** Forex is closed from Friday 17:00 NY until Sunday 17:00 NY, and on the holidays above. */
 export function isMarketOpen(t: DateTime): boolean {
+  if (holidayClosure(t)) return false;
   const ny = t.setZone(NY);
   const wd = ny.weekday; // 1=Mon..7=Sun
   const mins = ny.hour * 60 + ny.minute;
@@ -76,12 +94,10 @@ export function isMarketOpen(t: DateTime): boolean {
 
 export function nextMarketOpen(t: DateTime): DateTime {
   if (isMarketOpen(t)) return t;
+  // The market only ever reopens at 17:00 NY, so try each one in turn.
   const ny = t.setZone(NY);
-  // next Sunday 17:00 NY
-  let d = ny.startOf('day');
-  while (d.weekday !== 7) d = d.plus({ days: 1 });
-  let open = DateTime.fromObject({ year: d.year, month: d.month, day: d.day, hour: 17 }, { zone: NY });
-  if (open <= ny) open = open.plus({ weeks: 1 });
+  let open = ny.set({ hour: 17, minute: 0, second: 0, millisecond: 0 });
+  while (open <= ny || !isMarketOpen(open)) open = open.plus({ days: 1 });
   return open.toUTC();
 }
 

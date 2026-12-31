@@ -49,6 +49,15 @@ monthly redeploy if you add a Vercel Deploy Hook URL as the `VERCEL_DEPLOY_HOOK_
 - **Affiliate CTA**: `src/config/affiliates.ts`. Renders only when `enabled: true` and `url` is an `https://` link.
   Replace every `TODO` with partner-approved copy and the partner's required risk warning.
 
+- **Ad consent**: `src/consent.ts`. No ad code loads until the visitor allows ads. `/privacy` explains this and lets them
+  change the choice.
+
+## Status safety rules
+
+- Forex is CLOSED at weekends and on the full closures in `HOLIDAY_CLOSURES` (`src/lib/windows.ts`).
+- TRADE needs a news calendar less than 6 hours old. Without one, a live killzone shows CHECK NEWS.
+- `api/news.ts` returns an error when this week's calendar is missing, never a partial list.
+
 ## Analytics
 
 Vercel Web Analytics (`@vercel/analytics`, cookieless) is injected on the SPA and all static pages.

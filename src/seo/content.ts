@@ -338,7 +338,7 @@ export const OPEN_NOW_FAQS: Faq[] = [
   },
   {
     q: 'Is forex open on holidays?',
-    a: 'The market usually keeps trading on most bank holidays, but liquidity can be thin and spreads wider. Around Christmas and New Year many brokers shorten their hours, so check your broker’s holiday schedule.',
+    a: 'Forex closes for Christmas Day and New Year’s Day, from 17:00 New York time the evening before until 17:00 on the day. It usually keeps trading on other bank holidays, but liquidity can be thin and spreads wider. Brokers set their own holiday hours, so check your broker’s schedule.',
   },
   {
     q: 'Why is forex closed on weekends?',

@@ -44,6 +44,7 @@ h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
 .status { border-radius: var(--radius); padding: 20px; border: 1px solid var(--line); background: var(--panel); position: relative; overflow: hidden; display: grid; grid-template-columns: 1fr auto; gap: 16px; }
 .status::before { content: ''; position: absolute; inset: 0; opacity: 0.16; pointer-events: none; }
 .st-trade { border-color: #14532d; } .st-trade::before { background: radial-gradient(120% 140% at 0% 0%, var(--green), transparent 60%); }
+.st-check { border-color: #9a3412; } .st-check::before { background: radial-gradient(120% 140% at 0% 0%, #f97316, transparent 60%); }
 .st-wait { border-color: #713f12; } .st-wait::before { background: radial-gradient(120% 140% at 0% 0%, var(--amber), transparent 60%); }
 .st-lock { border-color: #7f1d1d; } .st-lock::before { background: radial-gradient(120% 140% at 0% 0%, var(--red), transparent 60%); animation: pulse 1.6s ease-in-out infinite; }
 .st-closed::before { background: radial-gradient(120% 140% at 0% 0%, var(--grey), transparent 60%); }
@@ -52,7 +53,7 @@ h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
 .status-badge { display: flex; flex-direction: column; align-items: center; min-width: 92px; }
 .status-icon { font-size: 44px; line-height: 1; }
 .status-code { font-weight: 800; letter-spacing: 0.08em; font-size: 14px; margin-top: 6px; white-space: nowrap; }
-.st-trade .status-code { color: var(--green); } .st-wait .status-code { color: var(--amber); } .st-lock .status-code { color: var(--red); } .st-closed .status-code { color: var(--dim); }
+.st-trade .status-code { color: var(--green); } .st-check .status-code { color: #fb923c; letter-spacing: 0.02em; } .st-wait .status-code { color: var(--amber); } .st-lock .status-code { color: var(--red); } .st-closed .status-code { color: var(--dim); }
 .status-text h2 { margin: 2px 0 4px; font-size: 24px; letter-spacing: -0.01em; }
 .status-text p { margin: 0; color: var(--dim); }
 .countdown { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; position: relative; }
@@ -157,6 +158,7 @@ h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
 }
 .status-icon { width: 40px; height: 40px; border-radius: 50%; display: block; }
 .st-trade .status-icon { background: var(--green); box-shadow: 0 0 24px var(--green); }
+.st-check .status-icon { background: #f97316; box-shadow: 0 0 24px #f97316; }
 .st-wait .status-icon { background: var(--amber); box-shadow: 0 0 24px var(--amber); }
 .st-lock .status-icon { background: var(--red); box-shadow: 0 0 24px var(--red); animation: pulse 1.2s infinite; }
 .st-closed .status-icon { background: #374151; }

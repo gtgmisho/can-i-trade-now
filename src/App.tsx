@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DateTime } from 'luxon';
 import { NY, windowsBetween, type WindowInstance } from './lib/windows';
-import { CURRENCIES, fetchNews, type NewsEvent } from './lib/news';
+import { CURRENCIES, fetchNews, isNewsFresh, type NewsEvent, type NewsFeed } from './lib/news';
 import { computeStatus, fmtDuration, relevantNews, type StatusCode } from './lib/status';
 import { resolveTz, useSettings, type Settings } from './lib/settings';
 import { beep, notificationsSupported, useAlerts } from './lib/alerts';
@@ -12,6 +12,7 @@ const SITE = 'Can I Trade Now?';
 
 const STATUS_UI: Record<StatusCode, { icon: string; label: string; cls: string }> = {
   TRADE: { icon: '🟢', label: 'TRADE', cls: 'st-trade' },
+  CHECK: { icon: '🟠', label: 'CHECK NEWS', cls: 'st-check' },
   WAIT: { icon: '🟡', label: 'WAIT', cls: 'st-wait' },
   LOCK: { icon: '🔴', label: 'NEWS LOCK', cls: 'st-lock' },
   CLOSED: { icon: '⚫', label: 'CLOSED', cls: 'st-closed' },
@@ -26,30 +27,42 @@ function useNow(ms = 1000) {
   return now;
 }
 
+const NO_EVENTS: NewsEvent[] = [];
+
 function useNews() {
-  const [events, setEvents] = useState<NewsEvent[]>([]);
-  const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading');
+  const [feed, setFeed] = useState<NewsFeed | null>(null);
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
     let alive = true;
-    const run = () =>
-      fetchNews()
-        .then((e) => alive && (setEvents(e), setState('ok')))
-        .catch(() => alive && setState((s) => (s === 'ok' ? 'ok' : 'error')));
+    let id: ReturnType<typeof setTimeout>;
+    const run = async () => {
+      let ok = false;
+      try {
+        const next = await fetchNews();
+        ok = true;
+        if (alive) setFeed(next);
+      } catch {
+        /* keep the last calendar; its age decides whether it is still trusted */
+      }
+      if (!alive) return;
+      setLoading(false);
+      id = setTimeout(run, ok ? 15 * 60_000 : 60_000);
+    };
     run();
-    const id = setInterval(run, 15 * 60_000);
     return () => {
       alive = false;
-      clearInterval(id);
+      clearTimeout(id);
     };
   }, []);
-  return { events, state };
+  return { events: feed?.events ?? NO_EVENTS, updated: feed?.updated ?? null, loading };
 }
 
 export default function App() {
   const [s, setS] = useSettings();
   const tz = resolveTz(s);
   const now = useNow();
-  const { events, state: newsState } = useNews();
+  const { events, updated, loading: newsLoading } = useNews();
+  const newsReady = isNewsFresh(updated, now.toMillis());
   const [dayOffset, setDayOffset] = useState(0);
   const [showSettings, setShowSettings] = useState(false);
   const [perm, setPerm] = useState<NotificationPermission | 'unsupported'>(
@@ -61,7 +74,7 @@ export default function App() {
     [tz, s.hour12],
   );
 
-  const opts = { currencies: s.currencies, lockMinutes: s.lockMinutes, includeMedium: s.includeMedium };
+  const opts = { currencies: s.currencies, lockMinutes: s.lockMinutes, includeMedium: s.includeMedium, newsReady };
   const status = computeStatus(now, events, opts);
   const ui = STATUS_UI[status.code];
 
@@ -177,24 +190,26 @@ export default function App() {
         {status.until && (
           <div className="countdown">
             <span className="lbl">
-              {status.code === 'TRADE' ? 'Ends in' : status.code === 'LOCK' ? 'Lock lifts in' : status.code === 'CLOSED' ? 'Opens in' : 'Starts in'}
+              {status.code === 'TRADE' || status.code === 'CHECK' ? 'Ends in' : status.code === 'LOCK' ? 'Lock lifts in' : status.code === 'CLOSED' ? 'Opens in' : 'Starts in'}
             </span>
             <span className="cd">{fmtDuration(status.until.toMillis() - now.toMillis())}</span>
             <span className="lbl">at {fmt(status.until)}{status.until.setZone(tz).hasSame(localNow, 'day') ? '' : ' ' + status.until.setZone(tz).toFormat('ccc')}</span>
           </div>
         )}
         <div className="status-foot">
-          {status.nextNews ? (
+          {!newsReady ? (
+            newsLoading ? (
+              <span>📰 Loading economic calendar…</span>
+            ) : (
+              <span className="warn">⚠ News calendar unavailable right now. Check your calendar manually before trading.</span>
+            )
+          ) : status.nextNews ? (
             <span>
               📰 Next {status.nextNews.impact.toLowerCase()} impact: <b>{status.nextNews.currency} {status.nextNews.title}</b> at{' '}
               {fmt(status.nextNews.time)}
               {status.nextNews.time.setZone(tz).hasSame(localNow, 'day') ? '' : ` (${status.nextNews.time.setZone(tz).toFormat('ccc')})`} · in{' '}
               {fmtDuration(status.nextNews.time.toMillis() - now.toMillis())}
             </span>
-          ) : newsState === 'loading' ? (
-            <span>📰 Loading economic calendar…</span>
-          ) : newsState === 'error' ? (
-            <span className="warn">⚠ News calendar unavailable right now: news lock is off. Check your calendar manually.</span>
           ) : (
             <span>📰 No upcoming {s.currencies.join('/')} high-impact news this week</span>
           )}
@@ -237,7 +252,7 @@ export default function App() {
           showMacros={s.showMacros}
         />
         {dayWindows.length === 0 ? (
-          <p className="empty">No killzones on this day. Forex is closed from Friday 17:00 to Sunday 17:00 New York time.</p>
+          <p className="empty">No killzones on this day. Forex is closed at weekends, on Christmas Day and on New Year's Day.</p>
         ) : null}
         {agenda.length > 0 && (
           <ol className="agenda">
@@ -271,9 +286,11 @@ export default function App() {
         <p>
           Times follow ICT's New York-based schedule and adjust automatically for US and local daylight saving. Economic calendar data:{' '}
           <a href="https://www.forexfactory.com/calendar" target="_blank" rel="noopener">ForexFactory</a>, refreshed every 30 min.
+          {updated ? ` Last updated ${fmt(DateTime.fromMillis(updated))}.` : ''}
           Your settings stay in this browser.
         </p>
         <p className="dim">Educational tool, not financial advice. Trading carries a high risk of loss. Always verify news times with your broker or prop firm.</p>
+        <p><a href="/privacy">Privacy and ads</a></p>
       </footer>
     </div>
   );
