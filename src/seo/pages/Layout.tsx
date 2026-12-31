@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { SITE_NAME } from '../../config/site';
-import { KZ_INDEX, MH_INDEX, OPEN_NOW } from '../routes';
+import { KZ_INDEX, MH_INDEX, OPEN_NOW, PRIVACY } from '../routes';
 import type { Faq } from '../content';
 
 export interface Crumb {
@@ -122,6 +122,9 @@ export function Document({ env, meta, children }: { env: RenderEnv; meta: PageMe
             account for daylight saving in both New York and each city. Schedule generated {env.build.human}.
           </p>
           <p className="dim">Educational tool, not financial advice. Trading carries a high risk of loss.</p>
+          <p>
+            <a href={PRIVACY}>Privacy and ads</a>
+          </p>
         </footer>
       </body>
     </html>

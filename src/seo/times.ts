@@ -127,17 +127,13 @@ export function weeklyBoundaries(from: DateTime, to: DateTime): { opens: DateTim
   return { opens, closes };
 }
 
-/** Next Friday 17:00 NY at or after t (the weekly close). */
+/** Next time after t that an open market closes: Friday 17:00 NY, or 17:00 the evening before a holiday closure. */
 export function nextMarketClose(t: DateTime): DateTime {
   const ny = t.setZone(NY);
-  let d = ny.startOf('day');
-  for (;;) {
-    if (d.weekday === 5) {
-      const c = DateTime.fromObject({ year: d.year, month: d.month, day: d.day, hour: 17 }, { zone: NY });
-      if (c > ny) return c.toUTC();
-    }
-    d = d.plus({ days: 1 });
-  }
+  let close = ny.set({ hour: 17, minute: 0, second: 0, millisecond: 0 });
+  const closesAt = (c: DateTime) => isMarketOpen(c.minus({ minutes: 1 })) && !isMarketOpen(c);
+  while (close <= ny || !closesAt(close)) close = close.plus({ days: 1 });
+  return close.toUTC();
 }
 
 /** Weekday occurrences of a forex centre's business hours, in [from, to). */

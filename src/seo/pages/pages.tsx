@@ -16,7 +16,7 @@ import {
   type Faq,
 } from '../content';
 import { WEEKDAY, fmtRange, span12, span24, type Regime } from '../times';
-import { KZ_INDEX, MH_INDEX, OPEN_NOW, kzUrl, mhUrl, relatedCities, sessionUrl } from '../routes';
+import { KZ_INDEX, MH_INDEX, OPEN_NOW, PRIVACY, kzUrl, mhUrl, relatedCities, sessionUrl } from '../routes';
 import { FaqBlock, LiveCard, type Crumb, type PageMeta } from './Layout';
 import { AdSlot } from '../../components/AdSlot';
 import { AffiliateCta } from '../../components/AffiliateCta';
@@ -562,6 +562,60 @@ export function openNowPage(): Page {
     </>
   );
   return { meta, body };
+}
+
+// ---------------- Privacy ----------------
+
+export function privacyPage(): Page {
+  return {
+    meta: {
+      path: PRIVACY,
+      title: 'Privacy and Ads – Can I Trade Now?',
+      description: 'What Can I Trade Now? stores in your browser, which services it uses, and how to change your ad choice.',
+      og: { title: 'Privacy and ads', sub: 'Can I Trade Now?' },
+      crumbs: [HOME, { name: 'Privacy and ads', path: PRIVACY }],
+    },
+    body: (
+      <>
+        <h1>Privacy and ads</h1>
+        <p className="lead">There are no accounts here, and ads load only if you allow them.</p>
+        <section>
+          <h2>Your ad choice</h2>
+          <p>
+            Ads come from Adsterra. If you allow them, its code runs on the page. It may set cookies, and it can see your IP address and
+            browser details. If you choose no ads, that code does not load.
+          </p>
+          <p>
+            <button type="button" className="consent-btn" data-ad-choice>
+              Change my ad choice
+            </button>
+          </p>
+          <p>A new choice applies from the next page you open. To remove cookies that were already set, clear them in your browser.</p>
+        </section>
+        <section>
+          <h2>Stored in your browser</h2>
+          <p>
+            Your clock settings and ad choice are saved in this browser. The app also saves a copy of its pages and the latest news
+            calendar so it can work offline. Clearing this site&apos;s data removes all of it.
+          </p>
+        </section>
+        <section>
+          <h2>Hosting and statistics</h2>
+          <p>
+            The site is hosted by Vercel, which processes your IP address to deliver pages. Vercel Web Analytics counts visits without
+            cookies. The news calendar comes from ForexFactory through our server, so ForexFactory does not receive your IP address.
+          </p>
+        </section>
+        <section>
+          <h2>Questions</h2>
+          <p>
+            Contact us through the <a href="https://github.com/gtgmisho/can-i-trade-now/issues">project&apos;s GitHub page</a>. Messages
+            there are public, so please leave out personal details.
+          </p>
+        </section>
+      </>
+    ),
+  };
 }
 
 // ---------------- 404 ----------------

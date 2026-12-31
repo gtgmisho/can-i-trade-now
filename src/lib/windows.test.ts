@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { DateTime } from 'luxon';
-import { windowsBetween, isMarketOpen, NY } from './windows';
+import { windowsBetween, isMarketOpen, nextMarketOpen, NY } from './windows';
+import { nextMarketClose } from '../seo/times';
 import { computeStatus } from './status';
-import type { NewsEvent } from './news';
+import { isNewsFresh, type NewsEvent } from './news';
 
-const opts = { currencies: ['USD', 'EUR', 'GBP'], lockMinutes: 5, includeMedium: false };
+const opts = { currencies: ['USD', 'EUR', 'GBP'], lockMinutes: 5, includeMedium: false, newsReady: true };
 const find = (from: string, id: string) => {
   const f = DateTime.fromISO(from, { zone: 'utc' });
   return windowsBetween(f, f.plus({ days: 1 })).find((w) => w.def.id === id)!;
@@ -73,5 +74,51 @@ describe('status', () => {
     expect(computeStatus(at('2026-10-02T09:00'), events, opts).code).toBe('TRADE');
     const s = computeStatus(at('2026-10-02T08:31'), events, opts);
     expect(s.until?.toISO()).toBe(at('2026-10-02T08:35').toISO());
+  });
+});
+
+describe('holiday closures', () => {
+  const at = (iso: string) => DateTime.fromISO(iso, { zone: NY }).toUTC();
+  const ny = (t: DateTime) => t.setZone(NY).toFormat('yyyy-MM-dd HH:mm');
+
+  it.each(['2026-12-25T08:00', '2027-01-01T03:00', '2027-01-01T08:00', '2027-01-01T14:00'])('CLOSED at %s NY', (t) => {
+    expect(computeStatus(at(t), [], opts).code).toBe('CLOSED');
+  });
+  it('closes at 17:00 NY the evening before and reopens at 17:00 on the day (midweek)', () => {
+    expect(isMarketOpen(at('2025-12-24T16:59'))).toBe(true);
+    expect(isMarketOpen(at('2025-12-24T17:00'))).toBe(false);
+    expect(isMarketOpen(at('2025-12-25T16:59'))).toBe(false);
+    expect(isMarketOpen(at('2025-12-25T17:00'))).toBe(true);
+    expect(ny(nextMarketOpen(at('2025-12-25T08:00')))).toBe('2025-12-25 17:00');
+  });
+  it('a Friday holiday runs into the weekend', () => {
+    const s = computeStatus(at('2027-01-01T08:00'), [], opts);
+    expect(s.headline).toContain("New Year's Day");
+    expect(ny(s.until!)).toBe('2027-01-03 17:00');
+    expect(s.nextKillzone?.def.id).toBe('kz-asia');
+  });
+  it('has no killzones during a closure', () => {
+    expect(windowsBetween(at('2026-12-31T17:00'), at('2027-01-03T17:00'))).toHaveLength(0);
+  });
+  it('the next close before a holiday is the evening before it', () => {
+    expect(ny(nextMarketClose(at('2025-12-24T10:00')))).toBe('2025-12-24 17:00');
+    expect(ny(nextMarketClose(at('2026-10-06T10:00')))).toBe('2026-10-09 17:00');
+  });
+  it('ordinary bank holidays stay open', () => {
+    expect(computeStatus(at('2027-01-18T08:00'), [], opts).code).toBe('TRADE');
+  });
+});
+
+describe('missing news', () => {
+  const now = DateTime.fromISO('2027-01-08T08:29', { zone: NY }).toUTC();
+  it('never shows TRADE without a current calendar', () => {
+    expect(computeStatus(now, [], { ...opts, newsReady: false }).code).toBe('CHECK');
+    expect(computeStatus(now, [], opts).code).toBe('TRADE');
+  });
+  it('a calendar expires after 6 hours', () => {
+    const t = now.toMillis();
+    expect(isNewsFresh(null, t)).toBe(false);
+    expect(isNewsFresh(t - 5 * 3_600_000, t)).toBe(true);
+    expect(isNewsFresh(t - 6 * 3_600_000, t)).toBe(false);
   });
 });

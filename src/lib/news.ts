@@ -41,9 +41,23 @@ export function parseEvents(raw: RawEvent[]): NewsEvent[] {
     .sort((a, b) => a.time.toMillis() - b.time.toMillis());
 }
 
-export async function fetchNews(): Promise<NewsEvent[]> {
+/** Older than this, the calendar could be missing releases, so the app stops trusting it. */
+export const NEWS_MAX_AGE_MS = 6 * 60 * 60_000;
+
+export interface NewsFeed {
+  events: NewsEvent[];
+  /** when the server read the calendar (ms since epoch) */
+  updated: number;
+}
+
+export function isNewsFresh(updated: number | null, now: number): boolean {
+  return updated !== null && now - updated < NEWS_MAX_AGE_MS;
+}
+
+export async function fetchNews(): Promise<NewsFeed> {
   const res = await fetch('/api/news');
   if (!res.ok) throw new Error(`news ${res.status}`);
-  const data = (await res.json()) as { events: RawEvent[] };
-  return parseEvents(data.events ?? []);
+  const data = (await res.json()) as { events?: RawEvent[]; updated?: number };
+  if (!Array.isArray(data.events) || typeof data.updated !== 'number') throw new Error('news: unexpected response');
+  return { events: parseEvents(data.events), updated: data.updated };
 }

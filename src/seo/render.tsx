@@ -14,6 +14,7 @@ import {
   marketHoursIndexPage,
   notFoundPage,
   openNowPage,
+  privacyPage,
   sessionHubPage,
   type Page,
 } from './pages/pages';
@@ -39,6 +40,7 @@ export function allPages(ctx: Ctx): Page[] {
     marketHoursIndexPage(ctx),
     ...CITIES.map((c) => marketHoursCityPage(c, ctx)),
     openNowPage(),
+    privacyPage(),
     notFoundPage(),
   ];
 }

@@ -2,11 +2,12 @@
 // Kept tiny and deferred (type="module") so it never competes with LCP.
 import { DateTime } from 'luxon';
 import { inject } from '@vercel/analytics';
-import { isMarketOpen, nextMarketOpen, type WindowInstance } from '../lib/windows';
+import { holidayClosure, isMarketOpen, nextMarketOpen, type WindowInstance } from '../lib/windows';
 import { fmtDuration } from '../lib/status';
 import { forexSessionsOpen, liveOrNext, nextMarketClose } from '../seo/times';
 import { placementCodes, type AdPlacement } from '../config/ads';
 import { enqueue, pick } from '../adsLoader';
+import { initAdConsent } from '../consent';
 
 inject();
 
@@ -60,9 +61,9 @@ function market(root: HTMLElement, tz: string, place: string) {
         ? sessions.length
           ? `Sessions open now: ${sessions.join(', ')}.`
           : 'Between the major sessions right now, so liquidity is usually thin.'
-        : 'Weekend: the interbank market is closed until Sunday 17:00 New York time.',
+        : `${holidayClosure(now) ?? 'Weekend'}: the interbank market is closed until ${next.setZone('America/New_York').toFormat('cccc HH:mm')} New York time.`,
     );
-    set(root, 'you', `${open ? 'Weekly close' : 'Opens'}: ${next.setZone(tz).toFormat('cccc HH:mm')} ${place === 'You' || tz === visitorTz ? 'your time' : `${place} time`}`);
+    set(root, 'you', `${open ? 'Next close' : 'Opens'}: ${next.setZone(tz).toFormat('cccc HH:mm')} ${place === 'You' || tz === visitorTz ? 'your time' : `${place} time`}`);
   };
 }
 
@@ -94,5 +95,12 @@ function loadAds() {
     if (code && box && !box.hasChildNodes()) enqueue(code, box);
   }
 }
-if (document.readyState === 'complete') setTimeout(loadAds, 300);
-else window.addEventListener('load', () => setTimeout(loadAds, 300));
+const slots = document.querySelectorAll<HTMLElement>('[data-placement]');
+initAdConsent({
+  ask: slots.length > 0,
+  onGranted: () => {
+    if (document.readyState === 'complete') setTimeout(loadAds, 300);
+    else window.addEventListener('load', () => setTimeout(loadAds, 300));
+  },
+  onDenied: () => slots.forEach((s) => (s.hidden = true)),
+});

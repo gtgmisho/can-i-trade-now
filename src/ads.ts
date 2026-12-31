@@ -1,6 +1,7 @@
 import './ads.css';
 import { ADS } from './ads.config';
 import { enqueue, pick } from './adsLoader';
+import { initAdConsent } from './consent';
 
 function makeSlot(name: string): HTMLElement {
   const el = document.createElement('aside');
@@ -26,7 +27,7 @@ function place(): boolean {
   const app = document.querySelector('.app');
   if (!app) return false;
 
-  const status = app.querySelector('.st-trade, .st-wait, .st-lock, .st-closed');
+  const status = app.querySelector('.status');
   if (!status) return false; // app not rendered yet
 
   const topCode = pick(ADS.top);
@@ -67,7 +68,12 @@ export function initAds() {
     if (ADS.socialBar) enqueue(ADS.socialBar, document.body);
   };
 
-  // Load ads after the clock is on screen so they never slow the first paint.
-  if (document.readyState === 'complete') setTimeout(start, 300);
-  else window.addEventListener('load', () => setTimeout(start, 300));
+  // No ad code runs until the visitor agrees, and then only after the clock is on screen.
+  initAdConsent({
+    ask: true,
+    onGranted: () => {
+      if (document.readyState === 'complete') setTimeout(start, 300);
+      else window.addEventListener('load', () => setTimeout(start, 300));
+    },
+  });
 }

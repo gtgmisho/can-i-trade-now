@@ -17,7 +17,7 @@ function mockNews(): Plugin {
           { title: 'Tankan', country: 'JPY', date: at(600), impact: 'High' },
         ]
         res.setHeader('content-type', 'application/json')
-        res.end(JSON.stringify({ events }))
+        res.end(JSON.stringify({ updated: Date.now(), events }))
       })
     },
   }
